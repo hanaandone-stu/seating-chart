@@ -119,6 +119,7 @@ main{min-width:0;display:flex;flex-direction:column}.canvasbar{height:46px;displ
     <button class="wide" id="zoomFit">重設畫布視野</button>
     <div class="row2"><button id="extendRight">向右延伸</button><button id="extendDown">向下延伸</button></div>
     <button class="wide" id="toggleGrid">切換格線</button>
+    <button class="wide active" id="toggleSnap" aria-pressed="true">形狀吸附格線：開啟</button>
     <div class="section">
       <h3>演唱會與匯出設定</h3>
       <label class="field">演唱會標題<input id="pngTitle" type="text" placeholder="例如：SUPER JUNIOR FANCON [1983]"></label>
@@ -173,18 +174,18 @@ main{min-width:0;display:flex;flex-direction:column}.canvasbar{height:46px;displ
   </div>
   <div class="section">
     <h3>使用提示</h3>
-    <p class="hint">• 選取工具：拖曳物件移動。<br>• 座位會自動吸附至 24 × 24 格線；座位區可自行設定排數與座號的起始、結尾。圓角矩形可在右側調整圓角半徑；梯形與菱形可直接縮放調整比例。<br>• 點選空白格會顯示橘色框線與格子座標；座位區工具會從你點選的格子開始建立。<br>• 畫布可用「向右延伸／向下延伸」增加空間，也會在新增物件超出邊界時自動延伸。<br>• 快捷鍵：方向鍵移動座位選取；Shift+方向鍵延伸範圍；Ctrl+Shift+方向鍵選到同列／同欄最遠座位；Ctrl+A 全選；Ctrl+C/X/V 複製／剪下／貼上；Ctrl+D 複製；Ctrl+Z/Y 復原／重做；Delete 刪除；Esc 取消。<br>• 匯出後的 HTML 可獨立開啟，支援座位點選與區域互動。</p>
+    <p class="hint">• 選取工具：拖曳物件移動；「形狀吸附格線」可切換形狀是否自由放置、移動與縮放。<br>• 座位會自動吸附至 24 × 24 格線；座位區可自行設定排數與座號的起始、結尾。圓角矩形可在右側調整圓角半徑；梯形與菱形可直接縮放調整比例。<br>• 點選空白格會顯示橘色框線與格子座標；座位區工具會從你點選的格子開始建立。<br>• 畫布可用「向右延伸／向下延伸」增加空間，也會在新增物件超出邊界時自動延伸。<br>• 快捷鍵：方向鍵移動座位選取；Shift+方向鍵延伸範圍；Ctrl+Shift+方向鍵選到同列／同欄最遠座位；Ctrl+A 全選；Ctrl+C/X/V 複製／剪下／貼上；Ctrl+D 複製；Ctrl+Z/Y 復原／重做；Delete 刪除；Esc 取消。<br>• 匯出後的 HTML 可獨立開啟，支援座位點選與區域互動。</p>
   </div>
 </aside>
 </div>
 <input type="file" id="fileInput" accept=".json,application/json" hidden>
 <script>
 const svg=document.getElementById('objects'),NS='http://www.w3.org/2000/svg';
-let items=[],selected=null,selectedIds=new Set(),tool='select',drag=null,resizeDrag=null,selectionDrag=null,selectionAnchorId=null,undoStack=[],redoStack=[],grid=true,clipboard=null;
+let items=[],selected=null,selectedIds=new Set(),tool='select',drag=null,resizeDrag=null,selectionDrag=null,selectionAnchorId=null,undoStack=[],redoStack=[],grid=true,clipboard=null,shapeSnap=true;
 let canvasW=1400,canvasH=900,hoverCell=null,selectedCell=null,selectedCellRange=null,keyboardSeatRange=null;
 // 新增元件沿用最近使用／選取的填滿色與線條色
 let lastFillColor='#6c9bc5',lastStrokeColor='#315f86';
-const GRID=24;const snap=v=>Math.round(v/GRID)*GRID;const cellAt=p=>({x:Math.floor(p.x/GRID)*GRID,y:Math.floor(p.y/GRID)*GRID});
+const GRID=24;const snap=v=>Math.round(v/GRID)*GRID;const snapShape=v=>shapeSnap?snap(v):v;const cellAt=p=>({x:Math.floor(p.x/GRID)*GRID,y:Math.floor(p.y/GRID)*GRID});
 const $=id=>document.getElementById(id);
 const clone=x=>JSON.parse(JSON.stringify(x));
 let zoom=1;
@@ -433,10 +434,10 @@ svg.addEventListener('pointermove',e=>{
   if(!o)return;
   const dx=p.x-resizeDrag.start.x,dy=p.y-resizeDrag.start.y,orig=resizeDrag.orig,dir=resizeDrag.dir;
   let x=orig.x,y=orig.y,w=orig.w,h=orig.h;
-  if(dir.includes('e'))w=Math.max(12,snap(orig.w+dx));
-  if(dir.includes('s'))h=Math.max(12,snap(orig.h+dy));
-  if(dir.includes('w')){w=Math.max(12,snap(orig.w-dx));x=orig.x+orig.w-w}
-  if(dir.includes('n')){h=Math.max(12,snap(orig.h-dy));y=orig.y+orig.h-h}
+  if(dir.includes('e'))w=Math.max(12,o.type==='seat'?snap(orig.w+dx):snapShape(orig.w+dx));
+  if(dir.includes('s'))h=Math.max(12,o.type==='seat'?snap(orig.h+dy):snapShape(orig.h+dy));
+  if(dir.includes('w')){w=Math.max(12,o.type==='seat'?snap(orig.w-dx):snapShape(orig.w-dx));x=orig.x+orig.w-w}
+  if(dir.includes('n')){h=Math.max(12,o.type==='seat'?snap(orig.h-dy):snapShape(orig.h-dy));y=orig.y+orig.h-h}
   o.x=x;o.y=y;o.w=w;o.h=h;
   ensureCanvasContains(o.x,o.y,o.w,o.h);render();return;
  }
@@ -444,7 +445,7 @@ svg.addEventListener('pointermove',e=>{
   const dx=p.x-drag.start.x,dy=p.y-drag.start.y;
   drag.ids.forEach(origin=>{
    const o=items.find(x=>x.id===origin.id);
-   if(o){o.x=snap(origin.x+dx);o.y=snap(origin.y+dy);ensureCanvasContains(o.x,o.y,o.w,o.h);}
+   if(o){const align=o.type==='seat'||o.type==='rowlabel';o.x=align?snap(origin.x+dx):snapShape(origin.x+dx);o.y=align?snap(origin.y+dy):snapShape(origin.y+dy);ensureCanvasContains(o.x,o.y,o.w,o.h);}
   });
   render();return;
  }
@@ -495,14 +496,14 @@ svg.addEventListener('pointerdown',e=>{
  }
  snapshot();
  if(tool==='seat')add('seat',cell.x,cell.y,24,24,$('seatStart').value||'1',lastFillColor,lastStrokeColor);
- if(tool==='rect')add('rect',snap(p.x),snap(p.y),144,96,'',lastFillColor,lastStrokeColor);
-  if(tool==='roundRect')add('roundRect',snap(p.x),snap(p.y),144,96,'',lastFillColor,lastStrokeColor,{radius:12});
- if(tool==='circle')add('circle',snap(p.x),snap(p.y),96,96,'',lastFillColor,lastStrokeColor);
- if(tool==='trapezoid')add('trapezoid',snap(p.x),snap(p.y),144,96,'',lastFillColor,lastStrokeColor);
- if(tool==='diamond')add('diamond',snap(p.x),snap(p.y),96,96,'',lastFillColor,lastStrokeColor);
- if(tool==='line')add('line',snap(p.x),snap(p.y),144,0,'','none',lastStrokeColor);
- if(tool==='stage')add('stage',snap(p.x-108),snap(p.y-36),216,72,'STAGE',lastFillColor,lastStrokeColor);
- if(tool==='text'){const v=prompt('請輸入文字','區域名稱');if(v)add('text',snap(p.x),snap(p.y),192,24,v,lastFillColor,lastStrokeColor)}
+ if(tool==='rect')add('rect',snapShape(p.x),snapShape(p.y),144,96,'',lastFillColor,lastStrokeColor);
+  if(tool==='roundRect')add('roundRect',snapShape(p.x),snapShape(p.y),144,96,'',lastFillColor,lastStrokeColor,{radius:12});
+ if(tool==='circle')add('circle',snapShape(p.x),snapShape(p.y),96,96,'',lastFillColor,lastStrokeColor);
+ if(tool==='trapezoid')add('trapezoid',snapShape(p.x),snapShape(p.y),144,96,'',lastFillColor,lastStrokeColor);
+ if(tool==='diamond')add('diamond',snapShape(p.x),snapShape(p.y),96,96,'',lastFillColor,lastStrokeColor);
+ if(tool==='line')add('line',snapShape(p.x),snapShape(p.y),144,0,'','none',lastStrokeColor);
+ if(tool==='stage')add('stage',snapShape(p.x-108),snapShape(p.y-36),216,72,'STAGE',lastFillColor,lastStrokeColor);
+ if(tool==='text'){const v=prompt('請輸入文字','區域名稱');if(v)add('text',snapShape(p.x),snapShape(p.y),192,24,v,lastFillColor,lastStrokeColor)}
  setTool('select');
 });
 function formatNumber(n){return $('padZero')?.checked?String(n).padStart(2,'0'):String(n)}
@@ -742,6 +743,7 @@ $('duplicate').onclick=()=>{const o=items.find(x=>x.id===selected);if(!o)return;
 $('front').onclick=()=>{const i=items.findIndex(x=>x.id===selected);if(i<0)return;snapshot();items.push(items.splice(i,1)[0]);render()};
 $('clearAll').onclick=()=>{if(!confirm('確定清空整張畫布？'))return;snapshot();items=[];selected=null;selectedIds.clear();render()};
 $('toggleGrid').onclick=()=>{grid=!grid;$('stage').style.backgroundImage=grid?'linear-gradient(#e8edf2 1px,transparent 1px),linear-gradient(90deg,#e8edf2 1px,transparent 1px)':'none'};
+$('toggleSnap').onclick=()=>{shapeSnap=!shapeSnap;$('toggleSnap').textContent='形狀吸附格線：'+(shapeSnap?'開啟':'關閉');$('toggleSnap').classList.toggle('active',shapeSnap);$('toggleSnap').setAttribute('aria-pressed',String(shapeSnap));$('status').textContent=shapeSnap?'形狀將吸附至格線':'形狀可自由放置、移動與縮放'};
 function setZoom(next){
  const wrap=$('canvasWrap'),old=zoom;
  const centerX=(wrap.scrollLeft+wrap.clientWidth/2)/old;
